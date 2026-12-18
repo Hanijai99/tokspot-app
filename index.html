@@ -298,7 +298,7 @@
       <span>TokSpot</span>
     </a>
     <div class="nav-actions">
-      <a href="javascript:void(0)" onclick="togglePrivacyModal(true)" class="btn btn-slate btn-sm" style="background:transparent;border:none;">
+      <a href="privacy.html" class="btn btn-slate btn-sm" style="background:transparent;border:none;">
         <i class="fa-solid fa-shield-halved"></i> <span data-i18n="index.nav.privacy">Privacy</span>
       </a>
       <a href="admin.html" class="btn btn-slate btn-sm"><i class="fa-solid fa-lock"></i> <span data-i18n="index.nav.login">Login</span></a>
@@ -464,53 +464,12 @@
         &copy; 2026 TokSpot Healthcare Systems. All rights reserved.
       </div>
       <div class="footer-links">
-        <a onclick="togglePrivacyModal(true)"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="index.footer.privacy">Privacy Policy</span></a>
+        <a href="privacy.html"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="index.footer.privacy">Privacy Policy</span></a>
         <a href="admin.html"><span data-i18n="index.footer.admin">Hospital Admin</span></a>
         <a href="book.html"><span data-i18n="index.footer.book">Book Token</span></a>
       </div>
     </footer>
 
-  </div>
-
-  <!-- Privacy Policy Modal Dialog (Google Play & Web Compliant) -->
-  <div id="privacyModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;">
-    <div style="background:var(--card, #ffffff);border:1px solid var(--line, #e2e8f0);border-radius:22px;max-width:650px;width:100%;max-height:85vh;overflow-y:auto;padding:26px;box-shadow:0 25px 60px rgba(0,0,0,0.4);position:relative;">
-      
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid var(--line, #e2e8f0);padding-bottom:12px;">
-        <div style="font-weight:900;font-size:1.3rem;display:flex;align-items:center;gap:10px;">
-          <i class="fa-solid fa-shield-halved" style="color:var(--primary);"></i> <span data-i18n="index.privacy.title">TokSpot Privacy Policy</span>
-        </div>
-        <button class="icn-btn" onclick="togglePrivacyModal(false)" style="font-size:1.1rem;"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-
-      <div style="font-size:0.88rem;line-height:1.65;color:var(--slate-600, #475569);">
-        <p><b>Last Updated:</b> September 2026</p>
-        
-        <h3 style="color:var(--ink, #0f172a);margin:14px 0 6px;">1. Information We Collect</h3>
-        <p>TokSpot collects minimal required information solely to facilitate outpatient (OPD) queueing and doctor consultation calling:</p>
-        <ul>
-          <li><b>Patient Details:</b> Name and contact number may be collected for staff queue operations and notifications. Patient names are not shown on the waiting-room display or token pass.</li>
-          <li><b>Doctor &amp; Staff Data:</b> Doctor name, room/counter designation, and email address. PIN sign-in is disabled while secure Firebase Auth provisioning is implemented.</li>
-          <li><b>Hospital Information:</b> Hospital name, station branch city, and unique routing identifiers (Hospital Code).</li>
-        </ul>
-
-        <h3 style="color:var(--ink, #0f172a);margin:14px 0 6px;">2. How Data Is Used</h3>
-        <p>Queue records currently synchronize through Firebase Firestore. Hospital data isolation depends on deployed Firestore rules and server-side authorization; this repository does not yet provide those production controls.</p>
-
-        <h3 style="color:var(--ink, #0f172a);margin:14px 0 6px;">3. Data Security &amp; Encryption</h3>
-        <p>Do not enter clinical notes or other sensitive medical information. The current app is not production-ready for real patient data until Firestore rules, server-side role checks, audit logging, and retention controls are deployed. Legacy doctor PIN fields require migration and deletion.</p>
-
-        <h3 style="color:var(--ink, #0f172a);margin:14px 0 6px;">4. Retention &amp; Auto-Expiry</h3>
-        <p>Queue records include a business date, but automatic archival and deletion are not implemented in this repository. Hospitals must not rely on automatic expiry until a retention job and deletion policy are deployed.</p>
-
-        <h3 style="color:var(--ink, #0f172a);margin:14px 0 6px;">5. Contact Us</h3>
-        <p>For administrative data inquiries or hospital profile de-registration, contact your healthcare provider desk or write to our support desk.</p>
-      </div>
-
-      <div style="margin-top:20px;text-align:right;">
-        <button class="btn btn-green" onclick="togglePrivacyModal(false)" style="padding:10px 24px;"><span data-i18n="index.privacy.understand">I Understand</span></button>
-      </div>
-    </div>
   </div>
 
   <button class="theme-toggle" onclick="hk.toggleDark()"><i class="fa-solid fa-moon"></i></button>
@@ -536,14 +495,7 @@
       }
       window.location.href = `token.html?t=${encodeURIComponent(num)}`;
     }
-
-    function togglePrivacyModal(show) {
-      const modal = document.getElementById('privacyModal');
-      if (modal) {
-        if (show) modal.classList.remove('hidden');
-        else modal.classList.add('hidden');
-      }
-    }
+}
   </script>
 
   <script type="application/ld+json">
