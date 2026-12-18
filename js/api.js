@@ -621,6 +621,11 @@
     return callFunction('markNoShow', { code, appointmentId });
   }
 
+  async function deleteMyAccount() {
+    if (apiMode() !== 'functions') return readNeedsFunctions('deleteMyAccount');
+    return callFunction('deleteMyAccount', {});
+  }
+
   // Patient — submit feedback for a completed token. Works in both
   // modes: prototype writes the feedback doc client-side (mirroring the
   // server doc shape), functions mode uses the callable.
@@ -721,6 +726,7 @@
     flushWhatsAppOutbox,
     appointmentReminderScan,
     markNoShow,
+    deleteMyAccount,
     submitFeedback,
     listFeedback,
     getAnalytics,

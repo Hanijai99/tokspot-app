@@ -84,6 +84,7 @@ const RL = {
   feedback: { maxCalls: 10, periodSeconds: 60 },
   analytics: { maxCalls: 30, periodSeconds: 60 },
   handover: { maxCalls: 20, periodSeconds: 60 },
+  deleteAccount: { maxCalls: 5, periodSeconds: 3600 },
 };
 
 // ------------------------------------------------------------------
@@ -1783,6 +1784,107 @@ exports.registerPushToken = onCall({ rateLimiting: RL.pushToken }, async (reques
     ua: (request.headers && request.headers['user-agent']) || null,
   }, { merge: true });
   return { ok: true };
+});
+
+// ------------------------------------------------------------------
+//  deleteMyAccount - self-service account/data deletion (fallback: email)
+// ------------------------------------------------------------------
+exports.deleteMyAccount = onCall({ rateLimiting: RL.deleteAccount }, async (request) => {
+  const uid = request.auth && request.auth.uid;
+  if (!uid) throw new HttpsError('unauthenticated', 'Sign in required.');
+
+  const claims = (request.auth && request.auth.token) || {};
+  const role = String(claims.role || '').trim().toLowerCase();
+  const email = String(claims.email || '').toLowerCase();
+  const hospitalSlug = String(claims.hospitalSlug || claims.hospital || '');
+  const doctorId = String(claims.doctorId || '');
+  const staffId = String(claims.staffId || '');
+  const now = new Date();
+
+  // Admin accounts that own a hospital must transfer ownership first.
+  if (role === 'admin') {
+    const owned = await db.collection('hospitals').where('adminUid', '==', uid).limit(2).get().catch(() => null);
+    if (owned && !owned.empty) {
+      throw new HttpsError(
+        'failed-precondition',
+        'Admin account owns a hospital workspace. Transfer admin access or contact sapthatechnology@gmail.com for assisted deletion.'
+      );
+    }
+  }
+
+  // Best-effort cleanup of role mappings/profile docs.
+  try {
+    if (role === 'doctor' && hospitalSlug && doctorId) {
+      await db.doc(`hospitals/${hospitalSlug}/doctors/${doctorId}`).set({
+        authUid: null, status: 'inactive', deletedAt: now, deletedBySelf: true,
+      }, { merge: true });
+    } else if ((role === 'reception' || role === 'pharmacy') && hospitalSlug && staffId) {
+      await db.doc(`hospitals/${hospitalSlug}/staff/${staffId}`).set({
+        authUid: null, status: 'inactive', deletedAt: now, deletedBySelf: true,
+      }, { merge: true });
+    } else if (role === 'admin' && hospitalSlug) {
+      await db.doc(`hospitals/${hospitalSlug}/admins/${uid}`).set({
+        deletedAt: now, deletedBySelf: true, status: 'inactive',
+      }, { merge: true });
+    }
+  } catch (err) {
+    console.error('deleteMyAccount mapping cleanup failed', uid, err && err.message);
+  }
+
+  // Best-effort cleanup of push tokens owned by this uid.
+  let pushTokensDeleted = 0;
+  try {
+    const snap = await db.collectionGroup('pushTokens').where('uid', '==', uid).limit(500).get();
+    if (!snap.empty) {
+      const batch = db.batch();
+      snap.docs.forEach((doc) => { batch.delete(doc.ref); pushTokensDeleted += 1; });
+      await batch.commit();
+    }
+  } catch (err) {
+    console.error('deleteMyAccount push token cleanup failed', uid, err && err.message);
+  }
+
+  // Audit/support record for verification and manual follow-up if needed.
+  try {
+    await db.collection('deletionRequests').add({
+      uid,
+      email: email || null,
+      role: role || 'authenticated',
+      hospitalSlug: hospitalSlug || null,
+      doctorId: doctorId || null,
+      staffId: staffId || null,
+      source: 'self_service',
+      status: 'auth_delete_pending',
+      requestedAt: now,
+      pushTokensDeleted,
+    });
+  } catch (err) {
+    console.error('deleteMyAccount request log failed', uid, err && err.message);
+  }
+
+  await audit(uid, hospitalSlug || null, 'account:self-delete', uid, 'ok', {
+    role, email: email || null, pushTokensDeleted,
+  });
+
+  try {
+    await auth.deleteUser(uid);
+  } catch (err) {
+    console.error('deleteMyAccount auth delete failed', uid, err && err.message);
+    throw new HttpsError('internal', 'Account deletion could not be completed. Please email sapthatechnology@gmail.com for assistance.');
+  }
+
+  try {
+    await db.collection('deletionRequests').add({
+      uid,
+      email: email || null,
+      role: role || 'authenticated',
+      status: 'completed',
+      completedAt: new Date(),
+      source: 'self_service',
+    });
+  } catch (_) {}
+
+  return { ok: true, deleted: true };
 });
 
 // ------------------------------------------------------------------

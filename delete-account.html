@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delete Account - TokSpot</title>
+  <link rel="stylesheet" href="css/style.css?v=20261001" />
+  <link rel="icon" type="image/png" href="logo.png?v=2" />
+  <style>
+    body { background:#0b2f2a; color:#f8fafc; font-family:system-ui,-apple-system,sans-serif; margin:0; }
+    .wrap { max-width:720px; margin:32px auto; padding:0 16px 40px; }
+    .card { background:#12544F; border:1px solid #1E5C50; border-radius:16px; padding:22px; margin-bottom:16px; }
+    h1 { margin:0 0 8px; font-size:1.8rem; }
+    p, li { color:#dbe7e4; line-height:1.6; }
+    label { display:block; margin:12px 0 6px; font-weight:700; }
+    input { width:100%; padding:12px; border-radius:10px; border:1px solid #2d6a5f; background:#092328; color:#fff; box-sizing:border-box; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; }
+    button, .link-btn { border:0; border-radius:10px; padding:12px 16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
+    .primary { background:#e05a5a; color:#fff; }
+    .secondary { background:transparent; color:#8BBB92; border:1px solid #2d6a5f; }
+    .msg { margin-top:12px; white-space:pre-wrap; }
+    .ok { color:#9fe0a8; } .err { color:#ffb4b4; }
+    .muted { font-size:.92rem; color:#b8cfca; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <a href="index.html" style="color:#8BBB92; text-decoration:none; font-weight:700;">TokSpot</a>
+      <h1>Delete your account & data</h1>
+      <p>You can delete your TokSpot account yourself here. If you cannot access your account, email <a href="mailto:sapthatechnology@gmail.com" style="color:#8BBB92;">sapthatechnology@gmail.com</a> and we will assist with deletion.</p>
+      <ul>
+        <li>Deletes your sign-in account (Firebase Auth).</li>
+        <li>Removes account/role mapping used by the app (where applicable).</li>
+        <li>Removes push-token registrations linked to your account (best effort).</li>
+        <li>Local records saved on your own device (Patient app) should be cleared in the app.</li>
+      </ul>
+      <p class="muted">Some records may be retained where required for legal, security, fraud-prevention, or hospital record-keeping obligations. Admin accounts that own a hospital workspace must transfer admin access before self-delete.</p>
+    </div>
+
+    <div class="card">
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" placeholder="you@example.com" />
+      <label for="password">Password (required to confirm)</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Enter password" />
+      <label style="display:flex; gap:10px; align-items:flex-start; margin-top:14px; font-weight:500;">
+        <input id="confirm" type="checkbox" style="width:auto; margin-top:4px;" />
+        <span>I understand this will permanently delete my account and sign me out.</span>
+      </label>
+      <div class="row">
+        <button id="btnDelete" class="primary" type="button">Delete my account</button>
+        <a class="link-btn secondary" href="mailto:sapthatechnology@gmail.com?subject=TokSpot%20Account%20Deletion%20Request&body=Please%20delete%20my%20TokSpot%20account.%0A%0ARegistered%20email%2Fphone%3A%20%0AApp%20(Patient%2FStaff)%3A%20%0AHospital%20(if%20any)%3A%20">Can't access account? Email us</a>
+      </div>
+      <div id="msg" class="msg muted"></div>
+    </div>
+  </div>
+
+  <script src="js/firebase-config.js?v=20261002"></script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+    import { getAuth, signInWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+    import { getFunctions, httpsCallable } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
+
+    const cfg = window.FB_CONFIG || {};
+    if (!cfg.apiKey) { document.getElementById('msg').className='msg err'; document.getElementById('msg').textContent='App config not loaded. Refresh and try again.'; throw new Error('Missing FB_CONFIG'); }
+    const app = initializeApp(cfg);
+    const auth = getAuth(app);
+    const fns = getFunctions(app, 'asia-south1');
+    const msg = document.getElementById('msg');
+    const btn = document.getElementById('btnDelete');
+
+    function show(text, cls='muted') { msg.className = 'msg ' + cls; msg.textContent = text; }
+
+    btn.addEventListener('click', async () => {
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const ok = document.getElementById('confirm').checked;
+      if (!email || !password) return show('Enter your email and password.', 'err');
+      if (!ok) return show('Please confirm account deletion.', 'err');
+      if (!confirm('Permanently delete your TokSpot account? This cannot be undone.')) return;
+      btn.disabled = true;
+      show('Signing in and deleting account...');
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email, password).catch(async (e) => {
+          if (auth.currentUser && auth.currentUser.email === email) {
+            await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
+            return { user: auth.currentUser };
+          }
+          throw e;
+        });
+        const user = cred.user || auth.currentUser;
+        if (!user) throw new Error('Sign-in failed.');
+        try { await reauthenticateWithCredential(user, EmailAuthProvider.credential(email, password)); } catch (_) {}
+        const call = httpsCallable(fns, 'deleteMyAccount');
+        await call({});
+        try { await signOut(auth); } catch (_) {}
+        show('Your account deletion request was completed. You are signed out.', 'ok');
+      } catch (e) {
+        console.error(e);
+        const code = e && e.code ? String(e.code) : '';
+        const text = e && e.message ? String(e.message) : 'Deletion failed.';
+        if (code.includes('auth/invalid-credential') || code.includes('auth/wrong-password') || code.includes('auth/user-not-found')) {
+          show('Could not sign in. Check email/password. If you cannot access your account, use the email fallback button.', 'err');
+        } else if (code.includes('failed-precondition')) {
+          show(text + ' If you need help, email sapthatechnology@gmail.com.', 'err');
+        } else {
+          show('Deletion failed: ' + text + '\nIf you cannot access your account, email sapthatechnology@gmail.com.', 'err');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
